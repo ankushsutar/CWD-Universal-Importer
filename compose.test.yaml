@@ -1,0 +1,35 @@
+# Disposable integration environment; no exposed DB ports or production mounts.
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: test-root-not-production
+      MYSQL_DATABASE: cwd_test
+      MYSQL_USER: cwd_test
+      MYSQL_PASSWORD: test-only-password
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u cwd_test -ptest-only-password cwd_test -e 'SELECT 1' >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  tests:
+    build: .
+    environment:
+      CWD_TEST_MYSQL: "1"
+      MYSQL_HOST: mysql
+      MYSQL_USER: cwd_test
+      MYSQL_DATABASE: cwd_test
+      MYSQL_PASSWORD: test-only-password
+      PYTHONPATH: /app
+      CWD_CONTAINER: "1"
+    volumes:
+      - ./tests:/app/tests:ro
+      - ./Machine_config:/app/Machine_config:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    command: ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]

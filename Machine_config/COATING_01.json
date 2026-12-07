@@ -1,0 +1,52 @@
+{
+  "id": "COATING-01",
+  "enabled": false,
+  "path": "\\\\10.0.1.249\\test file",
+  "patterns": [
+    "*.csv",
+    "*.xlsx",
+    "*.txt"
+  ],
+  "table": "coating_01_records",
+  "sheet": 0,
+  "header_row": 1,
+  "columns": {
+    "Tickets": "ticket",
+    "Model name": "model_name",
+    "Time": "event_time",
+    "SN": "serial_number",
+    "Read SN": "read_serial_number",
+    "Rating": "rating",
+    "OK/NG": "result",
+    "A/B": "side",
+    "Online/Offline": "online_status",
+    "Puzzle number": "puzzle_number"
+  },
+  "key_columns": [],
+  "dedup_mode": "content",
+  "delimiter": "auto",
+  "encoding": "utf-8-sig",
+  "recursive": true,
+  "container_path": "/data/coating",
+  "required_headers": [
+    "SN"
+  ],
+  "date_filter": {
+    "enabled": true,
+    "source": "column",
+    "field": "event_time",
+    "from_date": "28-11-2026",
+    "to_date": null,
+    "timezone": "Asia/Kolkata"
+  },
+  "processing": {
+    "poll_seconds": 10,
+    "retry_seconds": 60,
+    "warning_interval_seconds": 3600,
+    "batch_size": 500,
+    "max_files_per_cycle": 20,
+    "timeout_seconds": 600,
+    "window_seconds": 0,
+    "cool_seconds": 0
+  }
+}

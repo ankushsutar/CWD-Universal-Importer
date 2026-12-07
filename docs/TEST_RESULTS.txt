@@ -1,0 +1,9 @@
+V9.8 local verification
+python -m unittest discover -s tests
+Ran 234 tests in 25.608s
+OK (skipped=5)
+229 passed, 0 failed, 5 opt-in live MySQL tests skipped.
+217 previous V9.7 local tests passed; 12 new mapping, scheduler, process reuse, and cooperative fetch deadline tests passed.
+Actual spawned worker test: seven logical sources reused exactly three worker processes.
+CWD_CONTAINER=1 python importer.py --check-config: 6 enabled sources, 0 issues.
+PyMySQL and xlrd not installed in this environment; dependency installation failed due to network/DNS restrictions. SQL operations in local tests use mocks. No live AOI/MySQL transactions, Docker build, Windows/SMB, legacy XLS, or sustained load tests were performed here. Destination failure test cannot establish real driver connectivity without PyMySQL.

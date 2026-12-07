@@ -1,0 +1,25 @@
+{
+  "id": "AOI-ALL",
+  "type": "mysql",
+  "enabled": true,
+  "connection": {
+    "host": "10.0.1.205",
+    "port": 3306,
+    "database": "aoidatav4",
+    "user": "sa",
+    "password_env": "AOI_01_PASSWORD"
+  },
+  "tables": {
+    "t_boards": "AOI_MAIN",
+    "t_faults": "AOI_FAULTS"
+  },
+  "processing": {
+    "poll_seconds": 10,
+    "batch_size": 500,
+    "retry_seconds": 60,
+    "warning_interval_seconds": 3600,
+    "timeout_seconds": 300,
+    "window_seconds": 60,
+    "cool_seconds": 300
+  }
+}

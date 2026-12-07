@@ -1,0 +1,13 @@
+CWD Universal Importer V9.8
+1. Stop old importer from its existing project folder: docker compose stop
+2. Back up erp_machine_data and _cwd_* tables. Extract ZIP and preserve customized credentials/configs.
+3. Open V9.8 folder, run: docker compose up -d --build
+   Or native Windows: .\Start.cmd (not both).
+4. Logs: docker compose logs --tail=50 importer
+   Verify V9.8 queued machine windows, max active=3.
+5. Full health: docker compose exec importer python healthcheck.py --details
+6. AOI_ALL_TABLES.json maps t_boards -> AOI_MAIN and t_faults -> AOI_FAULTS.
+   Old tables remain untouched. Both AOI configurations use 60s window/300s cooldown.
+   Other machines retain existing polling. Disable old AOI.json if its views are no longer needed.
+7. See MACHINE_WINDOWS.md for mapping, timing, migration, and limitations.
+No source writes or automatic deletion. Keep ZIP private.

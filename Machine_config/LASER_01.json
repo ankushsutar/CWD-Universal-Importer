@@ -1,0 +1,47 @@
+{
+  "id": "LESER-02",
+  "enabled": true,
+  "path": "C:\\Data MES",
+  "patterns": [
+    "*.csv",
+    "*.xlsx",
+    "*.xls",
+    "*.txt"
+  ],
+  "table": "LASER_01_Machine",
+  "sheet": 0,
+  "header_row": 1,
+  "columns": {
+    "Project": "model_name",
+    "Start Time": "start_time",
+    "END Time": "end_time",
+    "SN": "serial_number"
+  },
+  "key_columns": [],
+  "dedup_mode": "content",
+  "delimiter": "auto",
+  "encoding": "utf-8-sig",
+  "recursive": true,
+  "container_path": "/data/laser",
+  "required_headers": [
+    "SN"
+  ],
+  "date_filter": {
+    "enabled": true,
+    "source": "column",
+    "field": "start_time",
+    "from_date": "28-11-2026",
+    "to_date": null,
+    "timezone": "Asia/Kolkata"
+  },
+  "processing": {
+    "poll_seconds": 10,
+    "retry_seconds": 60,
+    "warning_interval_seconds": 3600,
+    "batch_size": 500,
+    "max_files_per_cycle": 20,
+    "timeout_seconds": 600,
+    "window_seconds": 0,
+    "cool_seconds": 0
+  }
+}

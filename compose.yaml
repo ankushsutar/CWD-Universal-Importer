@@ -1,0 +1,49 @@
+services:
+  importer:
+    build: .
+    image: cwd-universal-importer:9.8
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 180s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      CWD_POLL_SECONDS: "10"
+      CWD_MAX_WORKERS: "3"
+      CWD_WATCHDOG_SECONDS: "180"
+      CWD_HEALTH_MAX_AGE: "300"
+      TZ: Asia/Kolkata
+    volumes:
+      - importer_scratch:/scratch
+      - type: bind
+        source: .
+        target: /config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false
+      # Direct read-only bind for the existing Windows laser data directory.
+      - type: bind
+        source: "${CWD_LASER_HOST_PATH:-C:/Data MES}"
+        target: /data/laser
+        read_only: true
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+volumes:
+  importer_scratch:

@@ -1,0 +1,65 @@
+{
+  "id": "MYSQL-MACHINE-01",
+  "type": "mysql",
+  "enabled": false,
+  "connection": {
+    "host": "REPLACE_WITH_MACHINE_IP",
+    "port": 3306,
+    "database": "REPLACE_WITH_SOURCE_DATABASE",
+    "user": "REPLACE_WITH_READ_ONLY_USER",
+    "password_env": "MACHINE_01_PASSWORD"
+  },
+  "tables": [
+    {
+      "id": "production",
+      "enabled": true,
+      "source_table": "REPLACE_WITH_TABLE",
+      "table": "machine_01_production",
+      "cursor_column": "id",
+      "sync_mode": "incremental",
+      "batch_size": 500,
+      "columns": {
+        "id": "source_id",
+        "REPLACE_WITH_SERIAL_FIELD": "serial_number",
+        "REPLACE_WITH_TIME_FIELD": "event_time",
+        "REPLACE_WITH_RESULT_FIELD": "result"
+      },
+      "date_filter": {
+        "enabled": true,
+        "source": "column",
+        "field": "event_time",
+        "from_date": "28-11-2026",
+        "to_date": null,
+        "timezone": "Asia/Kolkata"
+      },
+      "reset_generation": 0
+    },
+    {
+      "id": "master",
+      "enabled": false,
+      "source_table": "REPLACE_WITH_SECOND_TABLE",
+      "table": "machine_01_master",
+      "cursor_column": "id",
+      "sync_mode": "full_scan",
+      "batch_size": 500,
+      "columns": {
+        "id": "source_id",
+        "REPLACE_WITH_NAME_FIELD": "name"
+      },
+      "date_filter": {
+        "enabled": false
+      },
+      "reset_generation": 0
+    }
+  ],
+  "processing": {
+    "poll_seconds": 10,
+    "retry_seconds": 60,
+    "warning_interval_seconds": 3600,
+    "batch_size": 500,
+    "max_files_per_cycle": 20,
+    "timeout_seconds": 120,
+    "window_seconds": 0,
+    "cool_seconds": 0
+  }
+}

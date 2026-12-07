@@ -1,0 +1,66 @@
+{
+  "id": "FACEGATE-01",
+  "type": "api",
+  "enabled": true,
+  "table": "facegate_punch_logs",
+  "api": {
+    "url": "http://10.0.3.224:9901/apiExt/FindRecords",
+    "method": "POST",
+    "encoding": "form",
+    "params": {
+      "personId": "-1"
+    },
+    "start_param": "startTime",
+    "end_param": "endTime",
+    "start_time": "2026-11-24 00:00:00",
+    "timezone": "Asia/Kolkata",
+    "time_format": "%Y-%m-%d %H:%M:%S",
+    "event_time_field": "punch_time",
+    "records_path": "data",
+    "success_path": "code",
+    "success_value": 0,
+    "window_seconds": 3600,
+    "overlap_seconds": 30,
+    "delay_seconds": 5,
+    "timeout_seconds": 20,
+    "max_response_bytes": 8388608,
+    "max_records": 5000,
+    "end_time": null,
+    "empty_response_keys": [
+      "code",
+      "msg"
+    ],
+    "reject_blank_fields": [
+      "personId"
+    ]
+  },
+  "columns": {
+    "personId": "employee_id",
+    "deviceKey": "device_key",
+    "time": "punch_time",
+    "direction": "direction",
+    "temperature": "temperature"
+  },
+  "key_columns": [
+    "employee_id",
+    "punch_time",
+    "direction"
+  ],
+  "required_headers": [
+    "personId",
+    "time",
+    "direction"
+  ],
+  "date_filter": {
+    "enabled": false
+  },
+  "processing": {
+    "poll_seconds": 5,
+    "retry_seconds": 60,
+    "warning_interval_seconds": 3600,
+    "batch_size": 500,
+    "timeout_seconds": 120,
+    "window_seconds": 0,
+    "cool_seconds": 0
+  }
+}

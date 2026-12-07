@@ -1,0 +1,92 @@
+{
+  "id": "AOI-01",
+  "type": "mysql",
+  "enabled": true,
+  "connection": {
+    "host": "10.0.1.205",
+    "port": 3306,
+    "database": "aoidatav4",
+    "user": "sa",
+    "password_env": "AOI_01_PASSWORD"
+  },
+  "tables": [
+    {
+      "id": "production",
+      "enabled": true,
+      "source_table": "selectedboardview",
+      "source_type": "view",
+      "cursor_validation": "unique_integer",
+      "table": "AOI_01_Main",
+      "cursor_column": "DBBoardID",
+      "sync_mode": "full_scan",
+      "batch_size": 500,
+      "columns": {
+        "DBBoardID": "DBBoardID",
+        "BoardName": "BoardName",
+        "TestTime": "TestTime",
+        "ReportComponent": "ReportComponent",
+        "WrongReportNum": "WrongReportNum",
+        "ConfirmOpName": "ConfirmOpName"
+      },
+      "date_filter": {
+        "enabled": false
+      },
+      "reset_generation": 0,
+      "reset_anchor_fields": [
+        "DBBoardID",
+        "TestTime"
+      ],
+      "missing_column_policy": "null",
+      "required_columns": [
+        "DBBoardID",
+        "TestTime"
+      ],
+      "read_timeout_seconds": 60,
+      "log_progress": true,
+      "replay_token": "aoi-recovery-v93-1"
+    },
+    {
+      "id": "master_v2",
+      "enabled": true,
+      "source_table": "selectedfaultview",
+      "source_type": "view",
+      "cursor_validation": "grouped_integer",
+      "table": "AOI_01_Main_Fail_v2",
+      "cursor_column": "DBBoardID",
+      "sync_mode": "full_scan",
+      "batch_size": 500,
+      "columns": {
+        "DBBoardID": "DBBoardID",
+        "ComponentID": "ComponentID",
+        "BarCode": "BarCode",
+        "Model": "Model",
+        "Code": "Code",
+        "ReportResult": "ReportResult",
+        "ReportResultStr": "ReportResultStr",
+        "ConfirmResultStr": "ConfirmResultStr"
+      },
+      "date_filter": {
+        "enabled": false
+      },
+      "reset_generation": 0,
+      "max_group_rows": 5000,
+      "missing_column_policy": "null",
+      "required_columns": [
+        "DBBoardID",
+        "ComponentID"
+      ],
+      "read_timeout_seconds": 60,
+      "log_progress": true
+    }
+  ],
+  "processing": {
+    "poll_seconds": 5,
+    "retry_seconds": 60,
+    "warning_interval_seconds": 3600,
+    "batch_size": 500,
+    "max_files_per_cycle": 20,
+    "timeout_seconds": 300,
+    "window_seconds": 60,
+    "cool_seconds": 300
+  }
+}
