@@ -13,6 +13,7 @@ from . import controls
 from . import audit
 from . import sql_guard
 from . import sql_source
+from . import erp_push
 
 
 def health_path():
@@ -199,7 +200,7 @@ class Coordinator:
             with conn.cursor() as c:
                 c.execute('SELECT GET_LOCK(%s,0), CONNECTION_ID()', (lock,)); acquired,owner=c.fetchone()
                 if acquired!=1: raise RuntimeError('Another importer is running for this database')
-            m.MySQLStore(conn).init(); audit.Audit(conn).init(); sql_source.init(conn); sql_guard.init(conn); m.api.init(conn)
+            m.MySQLStore(conn).init(); audit.Audit(conn).init(); sql_source.init(conn); sql_guard.init(conn); m.api.init(conn); erp_push.init(conn)
             self.conn,self.owner,self.lock=conn,owner,lock
         except BaseException: conn.close(); raise
     def check(self):
@@ -215,7 +216,7 @@ class Coordinator:
 def run(folder,default_poll):
     from . import importer as m
     ctx=mp.get_context('spawn'); stop=threading.Event(); slots={}; coordinator=Coordinator()
-    monitor=m.ConfigMonitor(folder); max_parallel=min(3,int(m.settings().get('CWD_MAX_WORKERS','3'))); queue=MachineQueue()
+    monitor=m.ConfigMonitor(folder); erp=erp_push.ERPPusher(folder.parent/'ERP_config', m.log); max_parallel=min(3,int(m.settings().get('CWD_MAX_WORKERS','3'))); queue=MachineQueue()
     if max_parallel<1: raise ValueError('CWD_MAX_WORKERS must be positive (maximum 3)')
     watchdog_limit=int(m.settings().get('CWD_WATCHDOG_SECONDS','180'))
     if not 30<=watchdog_limit<=3600: raise ValueError('CWD_WATCHDOG_SECONDS must be 30–3600')
@@ -235,7 +236,7 @@ def run(folder,default_poll):
         while not stop.is_set():
             now=time.monotonic(); last_tick[0]=now
             if now>=next_reload:
-                cfg=monitor.reload(); next_reload=now+min(default_poll,2)
+                cfg=monitor.reload(); erp.reload(); next_reload=now+min(default_poll,2)
                 active={s['id']:s for s in cfg['sources']}
                 # Changes in source credentials take effect each cycle; central settings require reconnect.
                 env=m.settings(); dest=tuple(env.get(k) for k in ('MYSQL_HOST','MYSQL_PORT','MYSQL_USER','MYSQL_PASSWORD','MYSQL_DATABASE','MYSQL_SSL_CA','CWD_DOCKER_MYSQL_HOST'))
@@ -249,7 +250,7 @@ def run(folder,default_poll):
                         slots.pop(sid).close(); next_db=0
                 for sid,source in active.items():
                     if sid not in slots: slots[sid]=Slot(source,ctx); next_db=0
-            need_db=bool(slots or cfg.get('config_issues') or any(folder.glob('*.json')) or coordinator.conn)
+            need_db=bool(slots or cfg.get('config_issues') or any(folder.glob('*.json')) or erp.targets or erp.issues or coordinator.conn)
             if need_db and now>=next_db:
                 try:
                     if coordinator.conn is None: coordinator.open()
@@ -286,6 +287,7 @@ def run(folder,default_poll):
                         slot.close(); result={'status':'WORKER_CRASH','detail':audit.safe_reason(exc),'exception':True}; slot.finish(time.monotonic(),result)
                         try: audit.Audit(coordinator.conn).status(slot.source,result['status'],result['detail'])
                         except Exception: next_db=0
+                erp.step(coordinator.conn)
             states={}
             for sid,slot in slots.items():
                 p=controls.validate({'poll_seconds':default_poll},slot.source.get('processing',{}))

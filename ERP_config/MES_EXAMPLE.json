@@ -1,0 +1,54 @@
+{
+  "id": "ERP-AOI-MAIN",
+  "enabled": true,
+  "source_table": "AOI_MAIN",
+  "columns": {
+    "TestTime": "event_time",
+    "BoardName": "work_context.board_serial",
+    "ConfirmOpName": "work_context.operator",
+    "WrongReportNum": "quality.defect_count",
+    "ReportComponent": "quality.inspected_joints"
+  },
+  "event_template": {
+    "schema_version": "1.0.0",
+    "event_type": "production_count",
+    "source_mode": "physical",
+    "machine_id": "AOI_01",
+    "manufacturer": "MagicRay",
+    "model": "CUBE-D 3D AOI",
+    "machine_type": "aoi_inspection",
+    "status": "RUNNING",
+    "work_context": {
+      "operation": "3D Optical Inspection"
+    },
+    "production": {
+      "delta_good_count": 1,
+      "delta_reject_count": 0
+    },
+    "quality": {
+      "inspection_type": "3D_AOI",
+      "result": "PASS"
+    }
+  },
+  "api": {
+    "url": "http://10.0.0.199:8080/api/method/cwd_mes.api.ingest_machine_event",
+    "method": "POST",
+    "delivery_mode": "single_event",
+    "headers_env": {
+      "Authorization": "88eb92ad674ccc3:4bb61c42887e2d7"
+    },
+    "allow_insecure_auth": true,
+    "include_metadata": false,
+    "success_path": "message.status",
+    "success_values": [
+      "success",
+      "duplicate_ignored"
+    ],
+    "timeout_seconds": 30
+  },
+  "processing": {
+    "poll_seconds": 10,
+    "retry_seconds": 60,
+    "batch_size": 100
+  }
+}

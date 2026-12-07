@@ -1044,10 +1044,15 @@ def main():
     if not args.machine_config.is_dir():
         parser.error(f'Missing machine configuration directory: {args.machine_config}')
     if args.check_config:
+        from . import erp_push
         active, issues = machine_configs(args.machine_config)
         for name, message in issues.items(): log(f'CONFIG ERROR {name} | {message}')
         log(f'Configuration check: {len(active)} enabled source(s), {len(issues)} issue(s)')
-        return int(bool(issues))
+        erp_active, erp_issues = erp_push.erp_configs(args.machine_config.parent / 'ERP_config')
+        for name, message in erp_issues.items(): log(f'ERP CONFIG ERROR {name} | {message}')
+        if erp_active or erp_issues:
+            log(f'ERP configuration check: {len(erp_active)} enabled target(s), {len(erp_issues)} issue(s)')
+        return int(bool(issues) or bool(erp_issues))
     from .supervisor import run
     return run(args.machine_config,args.poll_seconds)
 
