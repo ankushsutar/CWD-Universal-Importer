@@ -198,7 +198,8 @@ def ingest(conn,s,rows,lo,hi,ident,row_hash,normalize,digest,audit):
     label='api:'+s['id']; now=dt.datetime.now(dt.timezone.utc).replace(tzinfo=None)
     names=','.join(['`_cwd_hash`','`_cwd_file`','`_cwd_sheet`','`_cwd_row`','`_cwd_imported_utc`']+[ident(k) for k in cols])
     sql=f'INSERT INTO {ident(s["table"])} ({names}) VALUES ({",".join(["%s"]*(5+len(cols)))}) ON DUPLICATE KEY UPDATE `_cwd_hash`=`_cwd_hash`'
-    counts=ops.Counts(); rejected=0; examples=[]
+    from .journal import counts as make_counts
+    counts=make_counts(s); rejected=0; examples=[]
     reject_blank=set(a.get('reject_blank_fields',[]))
     reject_unit=f'{label}:blank:{lo.isoformat()}:{hi.isoformat()}'
     try:

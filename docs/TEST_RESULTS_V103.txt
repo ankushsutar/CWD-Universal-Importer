@@ -1,0 +1,1 @@
+Reporting: 246 passed; 31 subtests passed; 22 deprecation warnings. Importer: 248 passed, 5 skipped, 2 pre-existing missing-fixture collection errors, 6 subtests passed. New sender tests passed. Real local HTTPS end-to-end integration with simulated machine export passed. No live Mumbai/Mysore production access.

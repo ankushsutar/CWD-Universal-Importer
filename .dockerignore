@@ -3,7 +3,9 @@
 !Dockerfile
 !importer.py
 !healthcheck.py
+!app.py
 !cwd_importer/
 !cwd_importer/*.py
+!cwd_importer/*.html
 **/__pycache__/
 **/*.pyc

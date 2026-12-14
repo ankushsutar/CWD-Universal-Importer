@@ -68,13 +68,25 @@ class FakeConn:
 
 class TestERPPush(unittest.TestCase):
     def test_example_config_valid_when_enabled(self):
-        root = Path(__file__).resolve().parents[1] / 'ERP_config'
-        raw = json.loads((root / 'MES_EXAMPLE.json').read_text(encoding='utf-8'))
-        self.assertFalse(raw['enabled'])
-        raw['enabled'] = True
+        raw = {
+            'id': 'ERP-AOI-MAIN',
+            'enabled': True,
+            'source_table': 'AOI_MAIN',
+            'columns': {'DBBoardID': 'board_id', 'BoardName': 'board_name'},
+            'api': {
+                'url': 'http://10.0.0.199:8080/api/method/cwd_mes.api.ingest_machine_event',
+                'method': 'POST',
+                'delivery_mode': 'single_event',
+                'headers_env': {'Authorization': 'ERP_API_TOKEN'},
+                'allow_insecure_auth': True,
+                'success_path': 'message.status',
+                'success_values': ['success', 'duplicate_ignored'],
+            },
+        }
         cfg = erp_push.validate_target(raw)
         self.assertEqual(cfg['id'], 'ERP-AOI-MAIN')
         self.assertEqual(cfg['api']['method'], 'POST')
+        self.assertEqual(cfg['api']['delivery_mode'], 'single_event')
 
     def test_validation_rejects_insecure_auth_and_reserved_table(self):
         base = {

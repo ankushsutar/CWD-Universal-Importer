@@ -201,6 +201,9 @@ class Coordinator:
                 c.execute('SELECT GET_LOCK(%s,0), CONNECTION_ID()', (lock,)); acquired,owner=c.fetchone()
                 if acquired!=1: raise RuntimeError('Another importer is running for this database')
             m.MySQLStore(conn).init(); audit.Audit(conn).init(); sql_source.init(conn); sql_guard.init(conn); m.api.init(conn); erp_push.init(conn)
+            if os.environ.get("CWD_V10")=="1":
+                from . import journal
+                journal.init(conn)
             self.conn,self.owner,self.lock=conn,owner,lock
         except BaseException: conn.close(); raise
     def check(self):
@@ -223,6 +226,9 @@ def run(folder,default_poll):
     signal.signal(signal.SIGTERM,lambda *_:stop.set()); signal.signal(signal.SIGINT,lambda *_:stop.set())
     next_reload=next_db=next_prune=0; cfg={'sources':[]}; previous=None; error=None; db_ok=False
     last_tick=[time.monotonic()]
+    managed=os.environ.get("CWD_V10")=="1"
+    machine_overrides,date_overrides={},{}
+    active={}
     # Docker restart policy acts on process exit, not an unhealthy label.
     # A stalled supervisor exits; container teardown kills its worker processes.
     def watchdog():
@@ -236,7 +242,16 @@ def run(folder,default_poll):
         while not stop.is_set():
             now=time.monotonic(); last_tick[0]=now
             if now>=next_reload:
-                cfg=monitor.reload(); erp.reload(); next_reload=now+min(default_poll,2)
+                if managed and coordinator.conn is not None:
+                    try:
+                        from . import journal
+                        machine_overrides,date_overrides=journal.overrides(coordinator.conn)
+                    except Exception:
+                        db_ok=False; next_db=0
+                cfg=monitor.reload(machine_overrides,date_overrides) if managed else monitor.reload()
+                if managed:
+                    for source in cfg['sources']: source['_v10']=True
+                erp.reload(); next_reload=now+min(default_poll,2)
                 active={s['id']:s for s in cfg['sources']}
                 # Changes in source credentials take effect each cycle; central settings require reconnect.
                 env=m.settings(); dest=tuple(env.get(k) for k in ('MYSQL_HOST','MYSQL_PORT','MYSQL_USER','MYSQL_PASSWORD','MYSQL_DATABASE','MYSQL_SSL_CA','CWD_DOCKER_MYSQL_HOST'))
@@ -247,13 +262,19 @@ def run(folder,default_poll):
                 previous=dest
                 for sid in list(slots):
                     if sid not in active or slots[sid].source!=active[sid]:
+                        if managed and slots[sid].started is not None: continue
                         slots.pop(sid).close(); next_db=0
                 for sid,source in active.items():
                     if sid not in slots: slots[sid]=Slot(source,ctx); next_db=0
             need_db=bool(slots or cfg.get('config_issues') or any(folder.glob('*.json')) or erp.targets or erp.issues or coordinator.conn)
             if need_db and now>=next_db:
                 try:
-                    if coordinator.conn is None: coordinator.open()
+                    if coordinator.conn is None:
+                        coordinator.open()
+                        if managed:
+                            from . import journal
+                            machine_overrides,date_overrides=journal.overrides(coordinator.conn)
+                            next_reload=0
                     coordinator.check(); a=audit.Audit(coordinator.conn)
                     a.config_states(cfg['sources'],cfg.get('config_issues',{}))
                     if now>=next_prune: a.prune(); next_prune=now+3600
@@ -278,8 +299,10 @@ def run(folder,default_poll):
                             except Exception: next_db=0
                     elif result.get('status')=='ONLINE': slot.warning_at=None
                     slot.finish(now,result)
-            if db_ok:
-                for slot,deadline in queue.plan(time.monotonic(),slots,max_parallel):
+            if db_ok and (not managed or next_reload>0):
+                eligible={sid:slot for sid,slot in slots.items() if not managed or slot.started is not None or active.get(sid)==slot.source}
+                for slot,deadline in queue.plan(time.monotonic(),eligible,max_parallel):
+                    if managed and active.get(slot.source['id'])!=slot.source: continue
                     try:
                         assign_process(slot,slots,max_parallel)
                         slot.start(coordinator.owner,default_poll,deadline)
@@ -293,13 +316,14 @@ def run(folder,default_poll):
                 p=controls.validate({'poll_seconds':default_poll},slot.source.get('processing',{}))
                 state=dict(slot.state,running=slot.started is not None,running_seconds=round(max(0,time.monotonic()-slot.started),1) if slot.started is not None else None,**queue.state(slot,now))
                 state['queued']=state['scheduler_phase']=='QUEUED'
+                if managed and active.get(sid)!=slot.source: state['scheduler_phase']='DRAINING' if slot.started is not None else 'STOPPED'
                 age=time.time()-state.get('last_completed_utc',time.time())
                 if state['status']=='ONLINE' and state['scheduler_phase'] not in ('COOLDOWN','SYNC_WINDOW','DRAINING') and age>p['poll_seconds']+p['retry_seconds']+p['timeout_seconds']+p['window_seconds']+p['cool_seconds']:
                     state['status']='STALE'; state['detail']='No completed cycle within configured freshness limit'
                 states[sid]=state
             service_ok=db_ok if need_db else True
             full_ok=service_ok and bool(slots) and not cfg.get('config_issues') and all(s['status']=='ONLINE' for s in states.values())
-            publish({'version':'9.8','ok':service_ok,'full_ok':bool(full_ok),'status':'HEALTHY' if full_ok else 'DEGRADED' if service_ok and (slots or cfg.get('config_issues')) else 'WAITING' if service_ok else 'UNHEALTHY','destination_ok':db_ok if need_db else None,'destination_next_check_seconds':round(max(0,next_db-time.monotonic()),1) if need_db else None,'sources':states,'config_errors':list(cfg.get('config_issues',{})),'max_workers':max_parallel,'active_workers':sum(s.started is not None for s in slots.values()),'worker_processes':sum(s.proc is not None for s in slots.values()),'active_machines':len(queue.active),'error':error})
+            publish({'version':'10.3' if managed else '9.8','ok':service_ok,'full_ok':bool(full_ok),'status':'HEALTHY' if full_ok else 'DEGRADED' if service_ok and (slots or cfg.get('config_issues')) else 'WAITING' if service_ok else 'UNHEALTHY','destination_ok':db_ok if need_db else None,'destination_next_check_seconds':round(max(0,next_db-time.monotonic()),1) if need_db else None,'sources':states,'config_errors':list(cfg.get('config_issues',{})),'max_workers':max_parallel,'active_workers':sum(s.started is not None for s in slots.values()),'worker_processes':sum(s.proc is not None for s in slots.values()),'active_machines':len(queue.active),'error':error})
             stop.wait(.5)
     finally:
         # Stop active cycles; OS closes DB sockets and MySQL rolls back uncommitted work.

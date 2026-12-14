@@ -1,7 +1,7 @@
 services:
   importer:
     build: .
-    image: cwd-universal-importer:9.8
+    image: cwd-universal-importer:10.3
     restart: unless-stopped
     init: true
     read_only: true
@@ -10,7 +10,10 @@ services:
     stop_grace_period: 180s
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    ports:
+      - "${CWD_WEB_HOST_BIND:-127.0.0.1}:8032:8032"
     environment:
+      CWD_WEB_BIND: "0.0.0.0"
       CWD_POLL_SECONDS: "10"
       CWD_MAX_WORKERS: "3"
       CWD_WATCHDOG_SECONDS: "180"

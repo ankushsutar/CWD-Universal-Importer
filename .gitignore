@@ -6,3 +6,4 @@ __pycache__/
 *.pyc
 data/*
 !data/.gitkeep
+CWD_Universal_Importer_V10_31/

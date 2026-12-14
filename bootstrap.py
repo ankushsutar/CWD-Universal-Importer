@@ -25,3 +25,5 @@ if not path.exists():
     finally:
         tmp.unlink(missing_ok=True)
     print('Saved .env. Starting importer.')
+
+print('Use your existing source credentials in .env (for example AOI_01_PASSWORD).')

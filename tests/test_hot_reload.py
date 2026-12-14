@@ -60,7 +60,7 @@ class ReloadTests(unittest.TestCase):
         with patch.dict(m.os.environ, {"CWD_CONTAINER":"1"}):
             active, issues = m.machine_configs(m.ROOT/'Machine_config')
         self.assertEqual(issues,{})
-        self.assertEqual(set(active),{'LASER_01.json','FACEGATE_API.json','AOI.json#1','AOI.json#2','AOI_ALL_TABLES.json#1','AOI_ALL_TABLES.json#2'})
+        self.assertEqual(set(active),{'LASER_01.json','FACEGATE_API.json','AOI.json#1','AOI.json#2','AOI_ALL_TABLES.json#1','AOI_ALL_TABLES.json#2','AOI_2.json#1','AOI_2.json#2'})
         self.assertEqual(active['LASER_01.json']['columns']['Start Time'],'start_time')
 
 if __name__ == '__main__': unittest.main()

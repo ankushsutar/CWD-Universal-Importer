@@ -1,6 +1,6 @@
 {
   "id": "ERP-AOI-MAIN",
-  "enabled": true,
+  "enabled": false,
   "source_table": "AOI_MAIN",
   "columns": {
     "TestTime": "event_time",
@@ -35,7 +35,7 @@
     "method": "POST",
     "delivery_mode": "single_event",
     "headers_env": {
-      "Authorization": "88eb92ad674ccc3:4bb61c42887e2d7"
+      "Authorization": "ERP_API_TOKEN"
     },
     "allow_insecure_auth": true,
     "include_metadata": false,

@@ -175,7 +175,7 @@ def validate_config(cfg, base):
 
 
 
-def machine_configs(folder):
+def machine_configs(folder, machine_overrides=None, date_overrides=None):
     """Read every JSON independently each cycle; errors never stop other sources."""
     folder = Path(folder)
     active, issues = {}, {}
@@ -184,6 +184,8 @@ def machine_configs(folder):
             raw = strict_json(path)
             if not isinstance(raw, dict):
                 raise ValueError('One machine JSON must contain one object')
+            if machine_overrides and raw.get('id') in machine_overrides:
+                raw['enabled']=machine_overrides[raw['id']]
             if raw.get('enabled', True) is False:
                 continue
             typ=raw.get('type','file')
@@ -215,6 +217,12 @@ def machine_configs(folder):
             else: raise ValueError('type must be file, mysql or api')
         except Exception as exc:
             issues[path.name] = f'{type(exc).__name__}: {exc}'
+    if date_overrides:
+        from . import journal
+        for name, source in active.items():
+            if source['id'] in date_overrides:
+                try: journal.apply_date(source,date_overrides[source['id']])
+                except Exception as exc: issues[name]=str(exc)
     # Refuse all conflicting configs, rather than choosing a potentially wrong owner.
     for field in ('id', 'table'):
         groups = {}
@@ -245,8 +253,8 @@ class ConfigMonitor:
         self.issues = {}
         self.initial = True
 
-    def reload(self):
-        active, issues = machine_configs(self.folder)
+    def reload(self, machine_overrides=None, date_overrides=None):
+        active, issues = machine_configs(self.folder, machine_overrides, date_overrides)
         current = {name: (s['id'], digest([config_signature(s).hex(),s.get('processing',{})])) for name, s in active.items()}
         for name, message in issues.items():
             if self.issues.get(name) != message:
@@ -635,7 +643,7 @@ def identity_contract(s):
 
 
 def config_signature(s):
-    return digest({k: v for k, v in s.items() if k not in ('enabled','processing','_config_name')})
+    return digest({k: v for k, v in s.items() if k not in ('enabled','processing','_config_name','_v10','_v10_event_field')})
 
 
 class MySQLStore:
@@ -731,7 +739,8 @@ class MySQLStore:
             update = ','.join(f'{ident(k)}=COALESCE({ident(k)},VALUES({ident(k)}))' for k in cols)
         sql = f'INSERT INTO {ident(s["table"])} ({names}) VALUES ({placeholders}) ON DUPLICATE KEY UPDATE {update}'
         inserted = total = 0
-        counts = ops.Counts() if self.audit is not None else None
+        from .journal import counts as make_counts
+        counts = make_counts(s) if self.audit is not None else None
         self.last_issues = FileIssues()
         self.last_checkpoint = False
         try:
@@ -873,9 +882,15 @@ def poll(cfg, errors, warnings=None, stop=None, tracker=None, scheduler=None, wo
             source_warning=False; processed=0
             try:
                 if s.get("auto_schema"):
+                    original=s
                     s=ss.resolve_auto(s,CONFIG_ROOT,ident,SOURCE_ID)
+                    for k in ('_v10','_v10_event_field'):
+                        if k in original: s[k]=original[k]
                 if stop is not None and stop.is_set(): break
                 store.prepare(s)
+                if s.get('_v10'):
+                    from . import journal
+                    journal.catalog(conn,s)
                 if stop is not None and stop.is_set(): break
                 if s.get('type')=='api':
                     total,affected,queried=api.cycle(conn,s,CONFIG_ROOT,ident,row_hash,normalize,digest,audit)
@@ -887,10 +902,17 @@ def poll(cfg, errors, warnings=None, stop=None, tracker=None, scheduler=None, wo
                     if affected: log(f'{sid} | read={total} affected={affected}')
                     continue
                 if s.get('type')=='mysql':
-                    last=ss.checkpoint(conn,s)
+                    if s.get('_v10'):
+                        from . import date_scan
+                        last=date_scan.checkpoint(conn,s)
+                    else: last=ss.checkpoint(conn,s)
                     diagnostics={}
                     page_options={'diagnostic':diagnostics} if s.get('log_progress') or s.get('missing_column_policy')=='null' else {}
-                    if worker_owner is not None:
+                    if s.get('_v10'):
+                        if stop is not None and stop.is_set(): break
+                        rows=date_scan.page(s,last,CONFIG_ROOT,**page_options)
+                        total,affected=date_scan.ingest(conn,s,rows,last,ident,row_hash,normalize,audit=audit)
+                    elif worker_owner is not None:
                         guard=sql_guard.Guard(conn,s,ss.raw_checkpoint(conn,s))
                         if guard.changed: last=None
                         if stop is not None and stop.is_set(): break

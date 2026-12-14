@@ -9,10 +9,30 @@
     "user": "sa",
     "password_env": "AOI_01_PASSWORD"
   },
-  "tables": {
-    "t_boards": "AOI_MAIN",
-    "t_faults": "AOI_FAULTS"
-  },
+  "tables": [
+    {
+      "id": "AOI_MAIN",
+      "source_table": "t_boards",
+      "table": "AOI_MAIN",
+      "date_filter": {
+        "field": "TestTime"
+      }
+    },
+    {
+      "id": "AOI_FAULTS",
+      "source_table": "t_faults",
+      "table": "AOI_FAULTS",
+      "date_join": {
+        "table": "t_boards",
+        "local_key": "DBBoardID",
+        "remote_key": "DBBoardID",
+        "field": "TestTime"
+      },
+      "date_filter": {
+        "field": "CWD_BoardEventTime"
+      }
+    }
+  ],
   "processing": {
     "poll_seconds": 10,
     "batch_size": 500,
@@ -21,5 +41,10 @@
     "timeout_seconds": 300,
     "window_seconds": 60,
     "cool_seconds": 300
+  },
+  "date_filter": {
+    "enabled": true,
+    "from_date": "2026-12-03",
+    "timezone": "Asia/Kolkata"
   }
 }

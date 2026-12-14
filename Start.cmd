@@ -18,7 +18,7 @@ if errorlevel 1 (
 )
 .venv\Scripts\python.exe bootstrap.py
 if errorlevel 1 goto fail
-.venv\Scripts\python.exe importer.py %*
+.venv\Scripts\python.exe app.py %*
 exit /b %errorlevel%
 :fail
 echo Startup failed. Check Python 3.10+, network access to pip and the error above.

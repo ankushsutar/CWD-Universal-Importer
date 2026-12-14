@@ -69,6 +69,8 @@ def column_type(s, name):
 def config(raw, entry, ident, source_id):
     # String shorthand is equivalent to an object without a columns mapping.
     if isinstance(entry,str): entry={'source_table':entry}
+    if isinstance(entry,dict) and isinstance(raw.get('date_filter'),dict):
+        entry=dict(entry,date_filter={**raw['date_filter'],**(entry.get('date_filter') or {})})
     if not isinstance(entry,dict) or 'columns' in entry:
         return _mapped_config(raw,entry,ident,source_id)
     entry=dict(entry)
@@ -84,6 +86,8 @@ def config(raw, entry, ident, source_id):
     trial['columns']={trial['cursor_column']:'AutoCursor'}
     out=_mapped_config(base,trial,ident,source_id)
     out.update(auto_schema=True,auto_entry=entry,auto_base=base)
+    out['date_filter']=entry.get('date_filter',raw.get('date_filter')) or None
+    if out['date_filter'] and not out['date_filter'].get('enabled',True): out['date_filter']=None
     return out
 
 
@@ -147,6 +151,8 @@ def resolve_auto(s, root, ident, source_id):
                 if entry['sync_mode']!='full_scan': raise ValueError('Automatic composite keys require full_scan')
                 entry['cursor_validation']='grouped_integer'
             entry.update(cursor_column=cursor,columns={k:k for k in schema})
+            if entry.get('date_join'):
+                entry['columns']['CWD_BoardEventTime']='CWD_BoardEventTime'
             if entry.get('sync_mode')=='full_scan': entry.setdefault('reset_anchor_fields',[cursor])
             resolved=_mapped_config(s['auto_base'],entry,ident,source_id,auto=True)
             if composite:
@@ -206,6 +212,10 @@ def _mapped_config(raw, entry, ident, source_id, auto=False):
     if type(batch) is not int or not 1<=batch<=5000: raise ValueError('batch_size must be 1–5000')
     if grouped and group_cap<batch: raise ValueError('max_group_rows must be at least batch_size')
     policy = df.validate(entry.get('date_filter',raw.get('date_filter')), cols.values(), allow_filename=False)
+    date_join=entry.get('date_join')
+    if date_join and (not isinstance(date_join,dict) or set(date_join)!={'table','local_key','remote_key','field'}): raise ValueError('Invalid date_join')
+    if date_join:
+        for v in date_join.values(): quote(v)
     missing_policy=entry.get('missing_column_policy','error')
     if missing_policy not in ('error','null'): raise ValueError('missing_column_policy must be error or null')
     required=entry.get('required_columns',[])
@@ -221,7 +231,7 @@ def _mapped_config(raw, entry, ident, source_id, auto=False):
     anchors=entry.get('reset_anchor_fields',[cursor] if grouped else [cursor]+sorted(k for k in cols if k!=cursor))
     if not isinstance(anchors,list) or any(not isinstance(k,str) or k not in cols for k in anchors) or cursor not in anchors or len(set(anchors))!=len(anchors): raise ValueError('reset_anchor_fields must be distinct mapped source fields including cursor_column')
     return dict(cursor_validation=validation,max_group_rows=group_cap,missing_column_policy=missing_policy,required_columns=required,replay_token=replay,read_timeout_seconds=read_timeout,log_progress=progress,source_type=source_type,reset_generation=generation,reset_anchor_fields=anchors,reset_anchor_explicit=('reset_anchor_fields' in entry),id=sid,machine_id=machine,type='mysql',connection=conn,source_table=source,cursor_column=cursor,
-        table=entry['table'],columns=cols,key_columns=[] if grouped else [cols[cursor]],trim_strings=False,dedup_mode='content',sync_mode=mode,batch_size=batch,date_filter=policy,processing=processing)
+        table=entry['table'],columns=cols,key_columns=[] if grouped else [cols[cursor]],trim_strings=False,dedup_mode='content',sync_mode=mode,batch_size=batch,date_filter=policy,date_join=date_join,processing=processing)
 
 def contract(s,digest):
     c=s['connection']
